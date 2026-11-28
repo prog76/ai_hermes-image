@@ -28,8 +28,8 @@ RUN apt-get update \
         sqlite3 \
         util-linux \
     && rm -rf /var/lib/apt/lists/* \
-    && groupadd hermes \
-    && useradd -m -g hermes -s /bin/bash hermes \
+    && groupadd --non-unique --gid 1000 hermes \
+    && useradd --non-unique --uid 1000 -m -g hermes -s /bin/bash hermes \
     && mkdir -p /opt/hermes /opt/hermes-state /opt/hermes-seed \
     && chown hermes:hermes /opt/hermes /opt/hermes-state \
     && curl -LsSf "https://raw.githubusercontent.com/NousResearch/hermes-agent/${HERMES_TAG}/scripts/install.sh" -o /tmp/install.sh \
