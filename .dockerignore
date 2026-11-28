@@ -1,0 +1,4 @@
+# The image only needs the runtime entrypoint from the build context.
+# Exclude host state, package caches, local secrets, and experimental Dockerfiles.
+**
+!entrypoint.sh
