@@ -6,10 +6,10 @@ HERMES_UID="${HERMES_UID:-1000}"
 HERMES_GID="${HERMES_GID:-1000}"
 
 if [ "$(id -g hermes)" != "$HERMES_GID" ]; then
-    groupmod -g "$HERMES_GID" hermes
+    groupmod --non-unique -g "$HERMES_GID" hermes
 fi
 if [ "$(id -u hermes)" != "$HERMES_UID" ]; then
-    usermod -u "$HERMES_UID" hermes
+    usermod --non-unique -u "$HERMES_UID" hermes
 fi
 
 # Re-own baked dirs after UID/GID remap so hermes can read/write.
