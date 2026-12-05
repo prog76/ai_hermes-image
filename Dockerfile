@@ -35,14 +35,15 @@ RUN apt-get update \
     && useradd --non-unique --uid 1000 -m -g hermes -s /bin/bash hermes \
     && mkdir -p /opt/hermes /opt/data /opt/hermes-seed \
     && chown hermes:hermes /opt/hermes /opt/data \
-    && curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 120 \
+    && chown hermes:hermes /opt \
+    && env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
+        curl --noproxy '*' -fsSL --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 120 \
         "https://raw.githubusercontent.com/NousResearch/hermes-agent/${HERMES_TAG}/scripts/install.sh" -o /tmp/install.sh \
-    && su hermes -c "bash /tmp/install.sh --branch '${HERMES_TAG}' --skip-browser --skip-computer-use --non-interactive --dir /opt/hermes --hermes-home /opt/data" \
+    && env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
+        su hermes -c "bash /tmp/install.sh --branch '${HERMES_TAG}' --skip-browser --skip-computer-use --non-interactive --dir /opt/hermes --hermes-home /opt/data" \
+    && chown root:root /opt \
     && rm -f /tmp/install.sh \
     && rm -rf /opt/hermes/node_modules /opt/hermes/tests /opt/hermes/optional-skills \
-    && rm -rf /opt/hermes/tools/node-26.12.1-linux-x64 \
-    && rm -rf /opt/hermes/tools/pnpm-12.15.0-linux-x64 \
-    && rm -rf /opt/hermes/tools/npm-12.2.2-linux-x64 \
     && find /opt/data/installs -name facts.json -exec chown hermes:hermes {} + \
     && find /opt/data -mindepth 1 -maxdepth 1 -exec mv -t /opt/hermes-seed/ {} + \
     && tar -czf /opt/hermes-seed.tar.gz -C /opt/hermes-seed . \

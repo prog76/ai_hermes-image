@@ -2,6 +2,12 @@ name: Build Hermes image
 
 on:
   workflow_dispatch:
+    inputs:
+      hermes_tag:
+        description: Upstream Hermes release tag and GHCR image tag
+        required: true
+        default: v0.23.4
+        type: string
 
 permissions:
   contents: read
@@ -9,15 +15,14 @@ permissions:
 
 jobs:
   build-and-push:
-    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
-      - name: Check out selected release tag
+      - name: Check out selected repository ref
         uses: actions/checkout@v4
 
       - name: Verify matching upstream Hermes tag
         env:
-          HERMES_TAG: ${{ github.ref_name }}
+          HERMES_TAG: ${{ inputs.hermes_tag }}
         run: |
           git ls-remote --exit-code --refs https://github.com/NousResearch/hermes-agent.git "refs/tags/${HERMES_TAG}" >/dev/null
 
@@ -37,7 +42,7 @@ jobs:
           context: .
           push: true
           build-args: |
-            HERMES_TAG=${{ github.ref_name }}
-          tags: ghcr.io/prog76/ai_hermes-image:${{ github.ref_name }}
+            HERMES_TAG=${{ inputs.hermes_tag }}
+          tags: ghcr.io/prog76/ai_hermes-image:${{ inputs.hermes_tag }}
           cache-from: type=gha,scope=hermes-image
           cache-to: type=gha,mode=max,scope=hermes-image
