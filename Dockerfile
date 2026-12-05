@@ -35,15 +35,22 @@ RUN apt-get update \
     && useradd --non-unique --uid 1000 -m -g hermes -s /bin/bash hermes \
     && mkdir -p /opt/hermes /opt/data /opt/hermes-seed \
     && chown hermes:hermes /opt/hermes /opt/data \
-    && chown hermes:hermes /opt \
-    && env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
+    && chown hermes:hermes /opt
+
+# Keep the Hermes install and Webapp build cacheable independently of the
+# base system layer. Remove the installer and temporary frontend workspace in
+# this same layer, so only the built Webapp and Telegram runtime extra add size.
+RUN env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
         curl --noproxy '*' -fsSL --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 120 \
         "https://raw.githubusercontent.com/NousResearch/hermes-agent/${HERMES_TAG}/scripts/install.sh" -o /tmp/install.sh \
     && env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
         su hermes -c "bash /tmp/install.sh --branch '${HERMES_TAG}' --skip-browser --skip-computer-use --non-interactive --dir /opt/hermes --hermes-home /opt/data" \
+    && su hermes -c 'HOME=/opt/data HERMES_HOME=/opt/data /opt/hermes/.hermes/bin/hermes webapp --build-only' \
+    && su hermes -c 'HOME=/opt/data HERMES_HOME=/opt/data /opt/hermes/.hermes/bin/hermes pm install --extra telegram' \
     && chown root:root /opt \
     && rm -f /tmp/install.sh \
-    && rm -rf /opt/hermes/node_modules /opt/hermes/tests /opt/hermes/optional-skills \
+    && find /opt/hermes -maxdepth 3 -type d \( -name 'chromium-*' -o -name 'agent-browser-*' -o -name 'cua-driver*' -o -name 'camoufox-*' -o -name 'playwright-*' -o -name 'computer-use-*' \) -exec rm -rf {} + \
+    && rm -rf /opt/hermes/node_modules /opt/hermes/tests /opt/hermes/optional-skills /opt/hermes/.build/webapp-workspace \
     && find /opt/data/installs -name facts.json -exec chown hermes:hermes {} + \
     && find /opt/data -mindepth 1 -maxdepth 1 -exec mv -t /opt/hermes-seed/ {} + \
     && tar -czf /opt/hermes-seed.tar.gz -C /opt/hermes-seed . \
@@ -61,7 +68,7 @@ ENV HERMES_PYTHON=/usr/local/bin/python3
 ENV HERMES_SEED_FILE=/opt/hermes-seed.tar.gz
 ENV UV_NO_CACHE=1
 
-ENV PATH="/opt/hermes/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/hermes/tools/python-*/bin"
+ENV PATH="/opt/hermes/bin:/opt/hermes/.venv/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/hermes/tools/python-*/bin"
 ENV HOME="/opt/data"
 WORKDIR /opt/data
 USER root

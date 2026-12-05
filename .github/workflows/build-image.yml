@@ -1,6 +1,9 @@
 name: Build Hermes image
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       hermes_tag:
@@ -8,6 +11,9 @@ on:
         required: true
         default: v0.23.6
         type: string
+
+env:
+  HERMES_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.hermes_tag || 'v0.23.6' }}
 
 permissions:
   contents: read
@@ -22,7 +28,7 @@ jobs:
 
       - name: Verify matching upstream Hermes tag
         env:
-          HERMES_TAG: ${{ inputs.hermes_tag }}
+          HERMES_TAG: ${{ env.HERMES_TAG }}
         run: |
           git ls-remote --exit-code --refs https://github.com/NousResearch/hermes-agent.git "refs/tags/${HERMES_TAG}" >/dev/null
 
@@ -42,7 +48,7 @@ jobs:
           context: .
           push: true
           build-args: |
-            HERMES_TAG=${{ inputs.hermes_tag }}
-          tags: ghcr.io/prog76/ai_hermes-image:${{ inputs.hermes_tag }}
+            HERMES_TAG=${{ env.HERMES_TAG }}
+          tags: ghcr.io/prog76/ai_hermes-image:${{ env.HERMES_TAG }}
           cache-from: type=gha,scope=hermes-image
           cache-to: type=gha,mode=max,scope=hermes-image

@@ -12,10 +12,10 @@ if [ "$(id -u hermes)" != "$HERMES_UID" ]; then
     usermod --non-unique -u "$HERMES_UID" hermes
 fi
 
-# Re-own baked dirs after UID/GID remap so hermes can read/write.
-# Skip when runtime matches build defaults (1000:1000) for instant startup.
-if [ "$HERMES_UID" != "1000" ] || [ "$HERMES_GID" != "1000" ]; then
-    chown -R hermes:hermes /opt/hermes /opt/data
+# Re-own the baked runtime only when a UID/GID remap actually changed it.
+# Never recursively chown /opt/data: it may be a large host-mounted home.
+if [ "$(stat -c '%u:%g' /opt/hermes)" != "$HERMES_UID:$HERMES_GID" ]; then
+    chown -R hermes:hermes /opt/hermes
 fi
 
 # Re-seed state from compressed baked seed if host mount is empty (xmbshwll pattern).
