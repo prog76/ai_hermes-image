@@ -1,4 +1,5 @@
-# The image only needs the runtime entrypoint from the build context.
-# Exclude host state, package caches, local secrets, and experimental Dockerfiles.
+# This image installs Hermes from the upstream release during the build.
+# Only the local entrypoint is needed from this build context.
+# Keep host state, credentials, caches, and the bind-mounted data directory out.
 **
 !entrypoint.sh

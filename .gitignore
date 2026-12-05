@@ -1,0 +1,7 @@
+# Local runtime state and credentials; the container bind-mounts host-data at /opt/data.
+.env
+host-data/
+cache/
+
+# Local build artifacts.
+*.tar.gz

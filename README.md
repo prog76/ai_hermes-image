@@ -14,4 +14,4 @@ This repository builds a minimal gateway image from an upstream Hermes Agent rel
 
 The workflow runs only through manual dispatch, requires a tag ref, verifies that the same tag exists upstream, and publishes only that matching image tag. It does not publish `latest`.
 
-The image keeps Hermes runtime files baked in and uses `/opt/hermes-state` for persistent state. Mount an appropriate host directory there when running the gateway.
+The image keeps Hermes runtime files baked in under `/opt/hermes` and uses `/opt/data` for persistent state, matching the official Hermes Docker layout. Mount the host's Hermes state directory at `/opt/data` when running the gateway.
