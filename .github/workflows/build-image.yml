@@ -6,7 +6,7 @@ on:
       hermes_tag:
         description: Upstream Hermes release tag and GHCR image tag
         required: true
-        default: v0.23.4
+        default: v0.23.6
         type: string
 
 permissions:
