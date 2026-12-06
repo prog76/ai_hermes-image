@@ -27,32 +27,4 @@ fi
 
 HERMES_BIN=/opt/hermes/bin/hermes
 
-# The official image supervises the dashboard beside the gateway when
-# HERMES_DASHBOARD is enabled. This image has no s6 layer, so start both
-# foreground commands here and stop them together when either one exits.
-dashboard_enabled="${HERMES_DASHBOARD:-}"
-if [[ "${dashboard_enabled,,}" =~ ^(1|true|yes)$ ]] \
-    && [ "${1:-}" = "gateway" ] && [ "${2:-}" = "run" ]; then
-    dashboard_port="${HERMES_DASHBOARD_PORT:-9119}"
-
-    runuser -u hermes -- "$HERMES_BIN" dashboard \
-        --host 0.0.0.0 --port "$dashboard_port" --skip-build --no-open &
-    dashboard_pid=$!
-    runuser -u hermes -- "$HERMES_BIN" "$@" &
-    gateway_pid=$!
-
-    stop_children() {
-        kill -TERM "$gateway_pid" "$dashboard_pid" 2>/dev/null || true
-    }
-    trap stop_children TERM INT
-
-    set +e
-    wait -n "$gateway_pid" "$dashboard_pid"
-    status=$?
-    stop_children
-    wait "$gateway_pid" 2>/dev/null
-    wait "$dashboard_pid" 2>/dev/null
-    exit "$status"
-fi
-
 exec runuser -u hermes -- "$HERMES_BIN" "$@"
