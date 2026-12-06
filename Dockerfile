@@ -70,14 +70,13 @@ RUN ldconfig
 
 # Keep the Hermes install and Webapp build cacheable independently of the
 # base system layer. Remove the installer and temporary frontend workspace in
-# this same layer, so only the built Webapp and Telegram runtime extra add size.
+# this same layer, so only the built Webapp bundle adds frontend build size.
 RUN env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
         curl --noproxy '*' -fsSL --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 120 \
         "https://raw.githubusercontent.com/NousResearch/hermes-agent/${HERMES_TAG}/scripts/install.sh" -o /tmp/install.sh \
     && env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
         su hermes -c "bash /tmp/install.sh --branch '${HERMES_TAG}' --skip-browser --skip-computer-use --non-interactive --dir /opt/hermes --hermes-home /opt/data" \
     && su hermes -c 'HOME=/opt/data HERMES_HOME=/opt/data /opt/hermes/.hermes/bin/hermes webapp --build-only' \
-    && su hermes -c 'HOME=/opt/data HERMES_HOME=/opt/data /opt/hermes/.hermes/bin/hermes pm install --extra telegram' \
     && su hermes -c 'HOME=/opt/data HERMES_HOME=/opt/data /opt/hermes/.hermes/bin/hermes pm install --without chromium --without cua-driver' \
     && chown root:root /opt \
     && rm -f /tmp/install.sh \
