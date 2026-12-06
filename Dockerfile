@@ -69,19 +69,37 @@ COPY --from=sqlite-builder /usr/local/lib/pkgconfig/sqlite3.pc /usr/local/lib/pk
 RUN ldconfig
 
 # Keep the Hermes install and Webapp build cacheable independently of the
-# base system layer. Remove the installer and temporary frontend workspace in
-# this same layer, so only the built Webapp bundle adds frontend build size.
-RUN env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
+# base system layer. Remove the installer, Git history, and temporary frontend
+# workspace in this same layer, so they do not add to the final image size.
+# Strip Node's non-runtime ELF symbols and remove its duplicate bundled npm.
+# Update PM's tree digest for the transformed package; retain the archive pin.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends binutils \
+    && rm -rf /var/lib/apt/lists/* \
+    && env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
         curl --noproxy '*' -fsSL --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 120 \
         "https://raw.githubusercontent.com/NousResearch/hermes-agent/${HERMES_TAG}/scripts/install.sh" -o /tmp/install.sh \
     && env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
         su hermes -c "bash /tmp/install.sh --branch '${HERMES_TAG}' --skip-browser --skip-computer-use --non-interactive --dir /opt/hermes --hermes-home /opt/data" \
     && su hermes -c 'HOME=/opt/data HERMES_HOME=/opt/data /opt/hermes/.hermes/bin/hermes webapp --build-only' \
     && su hermes -c 'HOME=/opt/data HERMES_HOME=/opt/data /opt/hermes/.hermes/bin/hermes pm install --without chromium --without cua-driver' \
+    && node_bin="$(find /opt/hermes/tools -maxdepth 3 -type f -path '*/node-*/bin/node' -print -quit)" \
+    && test -n "$node_bin" \
+    && strip --strip-unneeded "$node_bin" \
+    && node_dir="$(dirname "$(dirname "$node_bin")")" \
+    && rm -rf "$node_dir/lib/node_modules/npm" "$node_dir/bin/npm" "$node_dir/bin/npx" \
+        "$node_dir/share/doc" "$node_dir/share/man" \
+    && test "$("$node_bin" --version)" = "v$(python3 -c 'import json; print(json.load(open("/opt/hermes/tools/facts.json"))["packages"]["node"]["version"])')" \
+    && PYTHONPATH=/opt/hermes python3 -c 'import json; from pathlib import Path; from pm.store import tree_digest; p=Path("/opt/hermes/tools/facts.json"); d=json.loads(p.read_text()); e=Path("/opt/hermes/tools")/d["packages"]["node"]["entry"]; d["packages"]["node"]["digest"]=tree_digest(e); p.write_text(json.dumps(d,indent=2,sort_keys=True)+"\n")' \
+    && apt-get purge -y --auto-remove binutils \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* \
+    && su hermes -c 'HOME=/opt/data HERMES_HOME=/opt/data /opt/hermes/.hermes/bin/hermes pm doctor' \
     && chown root:root /opt \
     && rm -f /tmp/install.sh \
     && rm -rf /opt/data/cache/pnpm/store /opt/data/cache/uv \
     && rm -rf /home/hermes/.local/share/uv /home/hermes/.cache \
+    && rm -rf /opt/hermes/.git \
     && find /opt/hermes -maxdepth 3 -type d \( -name 'chromium-*' -o -name 'agent-browser-*' -o -name 'cua-driver*' -o -name 'camoufox-*' -o -name 'playwright-*' -o -name 'computer-use-*' \) -exec rm -rf {} + \
     && rm -rf /opt/hermes/node_modules /opt/hermes/tests /opt/hermes/optional-skills /opt/hermes/.build/webapp-workspace \
     && find /opt/data/installs -name facts.json -exec chown hermes:hermes {} + \
