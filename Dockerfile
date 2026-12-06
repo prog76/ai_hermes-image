@@ -82,7 +82,6 @@ RUN env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -
     && rm -f /tmp/install.sh \
     && rm -rf /opt/data/cache/pnpm/store /opt/data/cache/uv \
     && rm -rf /home/hermes/.local/share/uv /home/hermes/.cache \
-    && find /opt/hermes/tools -maxdepth 3 -type d -path '/opt/hermes/tools/node-*/include' -exec rm -rf {} + \
     && find /opt/hermes -maxdepth 3 -type d \( -name 'chromium-*' -o -name 'agent-browser-*' -o -name 'cua-driver*' -o -name 'camoufox-*' -o -name 'playwright-*' -o -name 'computer-use-*' \) -exec rm -rf {} + \
     && rm -rf /opt/hermes/node_modules /opt/hermes/tests /opt/hermes/optional-skills /opt/hermes/.build/webapp-workspace \
     && find /opt/data/installs -name facts.json -exec chown hermes:hermes {} + \
