@@ -11,7 +11,28 @@
 # Build: docker --context public build -t hermes-agent:slim .
 # Compose: mount empty host dir over /opt/data only.
 
-FROM ubuntu:26.10
+# Build SQLite against the same Python base used at runtime. The Python image
+# ships Python 3.14.9; replacing its SQLite shared library keeps Python on the
+# slim system interpreter while satisfying Hermes' SQLite 3.51 requirement.
+FROM python:3.14.9-slim-trixie AS sqlite-builder
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        ca-certificates \
+        wget \
+        xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /tmp/sqlite
+RUN wget -q https://www.sqlite.org/2025/sqlite-autoconf-3510300.tar.gz \
+    && tar -xzf sqlite-autoconf-3510300.tar.gz \
+    && cd sqlite-autoconf-3510300 \
+    && ./configure --prefix=/usr/local --enable-fts5 --enable-json1 --enable-rtree \
+    && make -j"$(nproc)" \
+    && make install
+
+FROM python:3.14.9-slim-trixie
 
 ARG HERMES_TAG=v0.23.6
 
@@ -29,6 +50,9 @@ RUN apt-get update \
         sqlite3 \
         util-linux \
     && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /usr/local/lib/pkgconfig \
+    && echo /usr/local/lib > /etc/ld.so.conf.d/usr-local.conf \
+    && ldconfig \
     && sed -i 's/^UID_MAX\s\+60000/UID_MAX 4294967295/' /etc/login.defs \
     && sed -i 's/^GID_MAX\s\+60000/GID_MAX 4294967295/' /etc/login.defs \
     && groupadd --non-unique --gid 1000 hermes \
@@ -36,6 +60,13 @@ RUN apt-get update \
     && mkdir -p /opt/hermes /opt/data /opt/hermes-seed \
     && chown hermes:hermes /opt/hermes /opt/data \
     && chown hermes:hermes /opt
+
+# Use SQLite 3.51.3 from the builder with the slim system Python runtime.
+COPY --from=sqlite-builder /usr/local/bin/sqlite3 /usr/local/bin/sqlite3
+COPY --from=sqlite-builder /usr/local/lib/libsqlite3.so* /usr/local/lib/
+COPY --from=sqlite-builder /usr/local/include/sqlite3*.h /usr/local/include/
+COPY --from=sqlite-builder /usr/local/lib/pkgconfig/sqlite3.pc /usr/local/lib/pkgconfig/sqlite3.pc
+RUN ldconfig
 
 # Keep the Hermes install and Webapp build cacheable independently of the
 # base system layer. Remove the installer and temporary frontend workspace in
@@ -47,8 +78,12 @@ RUN env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -
         su hermes -c "bash /tmp/install.sh --branch '${HERMES_TAG}' --skip-browser --skip-computer-use --non-interactive --dir /opt/hermes --hermes-home /opt/data" \
     && su hermes -c 'HOME=/opt/data HERMES_HOME=/opt/data /opt/hermes/.hermes/bin/hermes webapp --build-only' \
     && su hermes -c 'HOME=/opt/data HERMES_HOME=/opt/data /opt/hermes/.hermes/bin/hermes pm install --extra telegram' \
+    && su hermes -c 'HOME=/opt/data HERMES_HOME=/opt/data /opt/hermes/.hermes/bin/hermes pm install --without chromium --without cua-driver' \
     && chown root:root /opt \
     && rm -f /tmp/install.sh \
+    && rm -rf /opt/data/cache/pnpm/store /opt/data/cache/uv \
+    && rm -rf /home/hermes/.local/share/uv /home/hermes/.cache \
+    && find /opt/hermes/tools -maxdepth 3 -type d -path '/opt/hermes/tools/node-*/include' -exec rm -rf {} + \
     && find /opt/hermes -maxdepth 3 -type d \( -name 'chromium-*' -o -name 'agent-browser-*' -o -name 'cua-driver*' -o -name 'camoufox-*' -o -name 'playwright-*' -o -name 'computer-use-*' \) -exec rm -rf {} + \
     && rm -rf /opt/hermes/node_modules /opt/hermes/tests /opt/hermes/optional-skills /opt/hermes/.build/webapp-workspace \
     && find /opt/data/installs -name facts.json -exec chown hermes:hermes {} + \
@@ -58,8 +93,8 @@ RUN env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -
     && mkdir -p /opt/hermes/bin \
     && cp /opt/hermes/.hermes/bin/hermes /opt/hermes/bin/hermes \
     && chmod +x /opt/hermes/bin/hermes \
-    && PYTHON3_BIN="$(find /opt/hermes/tools -name python3 | head -n1)" \
-    && ln -sf "$PYTHON3_BIN" /usr/local/bin/python3
+    && python3 --version \
+    && python3 -c 'import sqlite3; assert sqlite3.sqlite_version == "3.51.3", sqlite3.sqlite_version'
 
 ENV HERMES_HOME=/opt/data
 ENV HERMES_INSTALL_DIR=/opt/hermes
