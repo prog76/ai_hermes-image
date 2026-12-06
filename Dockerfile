@@ -28,7 +28,7 @@ WORKDIR /tmp/sqlite
 RUN wget -q https://www.sqlite.org/2026/sqlite-autoconf-3510300.tar.gz \
     && tar -xzf sqlite-autoconf-3510300.tar.gz \
     && cd sqlite-autoconf-3510300 \
-    && ./configure --prefix=/usr/local --enable-fts5 --enable-json1 --enable-rtree \
+    && ./configure --prefix=/usr/local --enable-fts5 --enable-rtree \
     && make -j"$(nproc)" \
     && make install
 
